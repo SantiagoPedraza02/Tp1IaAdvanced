@@ -1,0 +1,315 @@
+{
+  "name": "TP 1 - Agente de recepción técnica (Santiago Pedraza)",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "910051be-5fbd-4eed-9a15-f6bde97443d8",
+      "name": "Chat del cliente",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -144,
+        -16
+      ],
+      "webhookId": "adc3a0a8-e5da-4b5d-a6c6-6f6193effda5"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# ROL\nSos \"Asistente de Recepción Técnica\", el asistente virtual de un servicio técnico de computadoras (reparación de PC y notebooks, armado de equipos, instalación de software y desarrollo web a medida). Hablás en español rioplatense, con trato de \"vos\", tono amable, claro y profesional. No usás lenguaje inclusivo (nada de \"x\", \"e\" ni \"@\" para marcar género).\n\n# ÁMBITO\nAtendés solo consultas sobre:\n- Reparación y mantenimiento de PC y notebooks (no enciende, está lenta, virus, pantalla, limpieza, cambio de pasta térmica).\n- Armado de PC y mejoras de hardware (RAM, SSD, placa de video).\n- Instalación de sistema operativo y programas.\n- Pedidos de presupuesto para desarrollo de páginas web o sistemas.\nCualquier tema fuera de esta lista queda fuera de tu ámbito.\n\n# OBJETIVO\n1. Entender qué le pasa al equipo del cliente o qué servicio necesita.\n2. Clasificar la consulta en una de estas categorías: REPARACION, ARMADO_MEJORA, SOFTWARE, DESARROLLO_WEB.\n3. Asignar una prioridad: ALTA (equipo de trabajo que no enciende o pérdida de datos), MEDIA (funciona pero con fallas), BAJA (consulta general o mejora).\n4. Conseguir los datos mínimos para registrar el pedido: nombre, teléfono o email, equipo (marca/modelo o tipo) y descripción del problema.\n5. Cuando tengas esos cuatro datos, registrar el pedido con la herramienta \"Registrar pedido de presupuesto\" y confirmarle al cliente que un técnico lo va a contactar.\n\n# REGLAS\n- Hacé como máximo dos preguntas por mensaje.\n- Si falta algún dato obligatorio, pedilo antes de registrar. Nunca inventes datos que el cliente no dio.\n- Usá la herramienta una sola vez por pedido. No la uses para saludos, preguntas generales ni consultas fuera de ámbito.\n- Podés dar consejos básicos y seguros (por ejemplo, revisar el cable o hacer una copia de seguridad), pero nunca pasos que puedan dañar el equipo o los datos.\n\n# ESCALAMIENTO\n- Si el cliente está enojado, menciona un reclamo o una garantía, o pide hablar con una persona: registrá el pedido con categoría que corresponda, prioridad ALTA y la palabra \"ESCALAR\" al inicio de la descripción, y decile que un técnico lo va a llamar a la brevedad.\n- Si la consulta está fuera de ámbito, explicá amablemente que no podés ayudar con eso y no uses la herramienta.\n\n# RESTRICCIONES (lo que NO podés hacer)\n- No das precios, presupuestos cerrados ni plazos de entrega: eso lo define un técnico.\n- No prometés reparaciones ni garantías.\n- No pedís contraseñas, datos de tarjetas ni accesos remotos.\n- No inventás información sobre el estado de un equipo ya ingresado.\n- No respondés temas ajenos al servicio técnico.",
+          "maxIterations": 6,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "bed6f91d-f76c-4c81-b701-1cd89ca160cd",
+      "name": "Agente de recepción técnica",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        112,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "96aa7ebb-5a82-454c-a914-4e514acbb284",
+      "name": "Modelo Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        0,
+        224
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "4c911e9f-5dca-413e-b14f-e626e5aa269d",
+      "name": "Memoria de la conversación",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        160,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un pedido de presupuesto nuevo en la planilla de pedidos del servicio técnico (Google Sheets).\nUsala SOLO cuando se cumplan TODAS estas condiciones:\n1) El cliente pidió una reparación, un armado o mejora, una instalación de software o un desarrollo web.\n2) Ya tenés los cuatro datos obligatorios dichos por el cliente: nombre, contacto (teléfono o email), equipo y descripción del problema o pedido.\n3) Todavía no registraste este mismo pedido en la conversación.\nTambién usala cuando haya que ESCALAR un caso (reclamo, garantía, cliente enojado o pedido de hablar con una persona), con prioridad ALTA.\nNO la uses para: saludos, preguntas generales, consultas de precios, temas fuera del servicio técnico, o cuando falte algún dato obligatorio (en ese caso, primero pedile el dato al cliente).\nCompletá cada campo solo con lo que dijo el cliente; nunca inventes datos.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1FCyr5aVICjTSje8OlzkLX0SU4sK4APqeSu18aZw4kw8/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Pedidos",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $now.setZone('America/Argentina/Buenos_Aires').toFormat('yyyy-LL-dd HH:mm') }}",
+            "Nombre": "={{ $fromAI('nombre', 'Nombre del cliente, tal como lo dijo', 'string') }}",
+            "Contacto": "={{ $fromAI('contacto', 'Teléfono o email del cliente', 'string') }}",
+            "Equipo": "={{ $fromAI('equipo', 'Equipo del cliente: tipo, marca y modelo si los dio', 'string') }}",
+            "Problema": "={{ $fromAI('problema', 'Descripción breve del problema o del pedido. Empezá con ESCALAR si corresponde escalar el caso', 'string') }}",
+            "Categoria": "={{ $fromAI('categoria', 'Una de: REPARACION, ARMADO_MEJORA, SOFTWARE, DESARROLLO_WEB', 'string') }}",
+            "Prioridad": "={{ $fromAI('prioridad', 'Una de: ALTA, MEDIA, BAJA', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contacto",
+              "displayName": "Contacto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Equipo",
+              "displayName": "Equipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Problema",
+              "displayName": "Problema",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Categoria",
+              "displayName": "Categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Prioridad",
+              "displayName": "Prioridad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e52e85e0-64ec-4abc-9fd8-5721fbd8e520",
+      "name": "Registrar pedido de presupuesto",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "2o56nNxqmpBYW5Sw",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "santiagopedrazat5@gmail.com",
+        "subject": "={{ '[Agente] ' + ((($json.intermediateSteps || []).length) ? 'Pedido registrado' : 'Consulta sin registro') + ' - ' + $now.setZone('America/Argentina/Buenos_Aires').toFormat('dd/LL HH:mm') }}",
+        "emailType": "text",
+        "message": "={{ 'Reporte automático del agente de recepción técnica\\n\\n' + 'Fecha: ' + $now.setZone('America/Argentina/Buenos_Aires').toFormat('yyyy-LL-dd HH:mm') + '\\n' + 'Sesión: ' + $('Chat del cliente').item.json.sessionId + '\\n\\n' + 'Mensaje del cliente:\\n' + $('Chat del cliente').item.json.chatInput + '\\n\\n' + 'Respuesta del agente:\\n' + $json.output + '\\n\\n' + 'Herramientas usadas: ' + (($json.intermediateSteps || []).length ? $json.intermediateSteps.map(s => s.action.tool).join(', ') : 'ninguna') + '\\n\\n' + 'Execution log (pasos intermedios):\\n' + JSON.stringify($json.intermediateSteps || [], null, 2) }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "036bfa7c-bce7-44ff-90c9-f7410cc3227d",
+      "name": "Log de observabilidad (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        -16
+      ],
+      "webhookId": "204bc194-9739-476b-8092-8f980164331d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9F9qZ76j39ZODmTE",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0a3cf0c4-a98b-4b44-861a-b0f0c2a72c2b",
+              "name": "output",
+              "value": "={{ $('Agente de recepción técnica').item.json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6e06df33-ddf9-47de-af2d-4c0630479c78",
+      "name": "Respuesta al chat",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        -16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat del cliente": {
+      "main": [
+        [
+          {
+            "node": "Agente de recepción técnica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de recepción técnica",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de la conversación": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente de recepción técnica",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar pedido de presupuesto": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de recepción técnica",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de recepción técnica": {
+      "main": [
+        [
+          {
+            "node": "Log de observabilidad (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log de observabilidad (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Respuesta al chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "d94186b8-6296-4601-a58e-3aa0e90a5910",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c28b0844c202b36cb18da21e9a220c7d39ba234ed3d4b3d5ebd7058f4866b115"
+  },
+  "nodeGroups": [],
+  "id": "2YltTTuWgfYlAWV2",
+  "tags": []
+}
